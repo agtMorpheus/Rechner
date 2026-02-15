@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="de" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Ik-Rechner Pro | Kurzschlussstrom-Analyse</title>
+    
+    <!-- iOS / Safari App Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ik-Rechner">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%232563eb%22/><path d=%22M50 20L20 60h30l-5 25L75 45H45l5-25z%22 fill=%22white%22/></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0f172a',
+                        darkCard: '#1e293b'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            --primary: #2563eb;
+            --bg-main: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --border-color: rgba(0,0,0,0.05);
+        }
+
+        .dark {
+            --bg-main: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f1f5f9;
+            --border-color: rgba(255,255,255,0.1);
+        }
+
+        /* Transição suave global */
+        * {
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        input {
+            -webkit-appearance: none;
+            border-radius: 0.5rem;
+        }
+
+        .glass-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        .dark .glass-card {
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+        }
+
+        .tab-active {
+            border-bottom: 2px solid var(--primary);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        input::-webkit-inner-spin-button,
+        input::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        @media screen and (max-width: 768px) {
+            input { font-size: 16px !important; }
+        }
+
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+    <div id="app" class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-6 no-print">
+            <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    Ik-Rechner Pro
+                </h1>
+                <p class="text-sm opacity-70">Erweiterte Kurzschlussstrom-Analyse</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="toggleTheme()" class="p-2 glass-card rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95 transition-transform overflow-hidden">
+                    <div id="theme-icon-container" class="w-5 h-5 relative">
+                        <!-- Sun Icon -->
+                        <svg id="sun-icon" class="absolute inset-0 transition-transform duration-500 dark:-rotate-90 dark:opacity-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                        <!-- Moon Icon -->
+                        <svg id="moon-icon" class="absolute inset-0 transition-transform duration-500 rotate-90 opacity-0 dark:rotate-0 dark:opacity-100" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </div>
+                </button>
+                <button onclick="window.print()" class="p-2 glass-card rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Linkes Panel -->
+            <div class="lg:col-span-5 flex flex-col gap-6 no-print">
+                
+                <!-- System-Auswahl -->
+                <div class="glass-card p-4 rounded-xl">
+                    <h2 class="text-sm font-semibold mb-3 uppercase opacity-60">Systemtyp</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setSystem('1F')" id="btn-1f" class="py-2 px-4 rounded-lg border-2 border-transparent bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 font-medium transition-all active:scale-95">1F+N</button>
+                        <button onclick="setSystem('3F')" id="btn-3f" class="py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold transition-all active:scale-95">3F+N</button>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="glass-card rounded-xl overflow-hidden flex flex-col">
+                    <div class="flex border-b border-gray-100 dark:border-gray-700">
+                        <button onclick="setTab('basis')" id="tab-basis" class="flex-1 py-3 tab-active">Basis</button>
+                        <button onclick="setTab('erweitert')" id="tab-erweitert" class="flex-1 py-3 dark:text-gray-400">Erweitert</button>
+                        <button onclick="setTab('verlauf')" id="tab-verlauf" class="flex-1 py-3 dark:text-gray-400">Verlauf</button>
+                    </div>
+
+                    <div class="p-5">
+                        <div id="content-basis" class="space-y-4">
+                            <!-- Phase L1 -->
+                            <div class="phase-group" id="group-l1">
+                                <label class="text-xs font-bold text-blue-600 dark:text-blue-400 block mb-1 uppercase tracking-wider">Phase L1</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="relative">
+                                        <input type="number" id="v-l1" step="1" placeholder="230" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l1', 'v')">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">V</span>
+                                    </div>
+                                    <div class="relative">
+                                        <input type="text" inputmode="decimal" id="z-l1" placeholder="0.45" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l1', 'z')" onfocus="handleZFocus(this)">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">Ω</span>
+                                    </div>
+                                </div>
+                                <div id="msg-l1" class="text-[10px] mt-1 hidden"></div>
+                            </div>
+
+                            <!-- Phase L2 -->
+                            <div class="phase-group" id="group-l2">
+                                <label class="text-xs font-bold text-blue-600 dark:text-blue-400 block mb-1 uppercase tracking-wider">Phase L2</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="relative">
+                                        <input type="number" id="v-l2" step="1" placeholder="230" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l2', 'v')">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">V</span>
+                                    </div>
+                                    <div class="relative">
+                                        <input type="text" inputmode="decimal" id="z-l2" placeholder="0.45" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l2', 'z')" onfocus="handleZFocus(this)">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">Ω</span>
+                                    </div>
+                                </div>
+                                <div id="msg-l2" class="text-[10px] mt-1 hidden"></div>
+                            </div>
+
+                            <!-- Phase L3 -->
+                            <div class="phase-group" id="group-l3">
+                                <label class="text-xs font-bold text-blue-600 dark:text-blue-400 block mb-1 uppercase tracking-wider">Phase L3</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="relative">
+                                        <input type="number" id="v-l3" step="1" placeholder="230" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l3', 'v')">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">V</span>
+                                    </div>
+                                    <div class="relative">
+                                        <input type="text" inputmode="decimal" id="z-l3" placeholder="0.45" class="w-full p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white" oninput="handleInput('l3', 'z')" onfocus="handleZFocus(this)">
+                                        <span class="absolute right-3 top-3.5 text-xs opacity-50 font-bold">Ω</span>
+                                    </div>
+                                </div>
+                                <div id="msg-l3" class="text-[10px] mt-1 hidden"></div>
+                            </div>
+
+                            <div class="flex items-center gap-2 mt-6">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="auto-calc" class="sr-only peer" checked>
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                                    <span class="ml-3 text-sm font-medium dark:text-gray-300">Auto-Berechnung</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="content-erweitert" class="hidden space-y-4">
+                            <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
+                                <p class="text-xs text-blue-800 dark:text-blue-300">Korrekturfaktoren werden automatisch angewendet.</p>
+                            </div>
+                            <div class="text-sm opacity-80 space-y-2 dark:text-gray-300">
+                                <div class="flex justify-between"><span>Metrel:</span> <span class="font-mono">Dynamisch</span></div>
+                                <div class="flex justify-between"><span>Fluke:</span> <span class="font-mono">1.0 Fix</span></div>
+                                <div class="flex justify-between"><span>IEC Standard:</span> <span class="font-mono">±10%</span></div>
+                            </div>
+                        </div>
+
+                        <div id="content-verlauf" class="hidden">
+                            <div id="history-list" class="space-y-2 max-h-[300px] overflow-y-auto">
+                                <p class="text-center py-4 opacity-40 text-sm italic">Verlauf ist leer</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 flex gap-2">
+                        <button onclick="resetAll()" class="flex-1 py-2 text-sm font-semibold rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors active:scale-95 dark:text-white">Leeren</button>
+                        <button onclick="calculateManual()" class="flex-[2] py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-lg shadow-blue-500/30 transition-all active:scale-95">Berechnen</button>
+                    </div>
+                </div>
+
+                <!-- Analyse & Diagnose -->
+                <div class="glass-card rounded-xl overflow-hidden shadow-sm">
+                    <div class="p-3 bg-gray-50 dark:bg-gray-800 font-bold text-xs uppercase opacity-60 border-b border-gray-100 dark:border-gray-700 flex justify-between">
+                        <span>Analyse & Diagnose</span>
+                        <span id="system-badge" class="text-blue-600 dark:text-blue-400">3F+N</span>
+                    </div>
+                    <div class="p-4 space-y-4">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[13px] text-left">
+                                <thead class="text-[10px] uppercase opacity-40 dark:text-gray-400">
+                                    <tr>
+                                        <th class="pb-2">Phase</th>
+                                        <th class="pb-2 text-right">Theo (kA)</th>
+                                        <th class="pb-2 text-right">Korr (kA)</th>
+                                        <th class="pb-2 text-right">Bereich</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results-table" class="dark:text-gray-300">
+                                    <tr><td colspan="4" class="py-4 text-center opacity-40 italic">Daten eingeben</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="diagnostics" class="pt-3 border-t border-gray-100 dark:border-gray-700 grid grid-cols-1 gap-3">
+                            <div class="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-transparent flex justify-between items-center">
+                                <div>
+                                    <p class="text-[10px] font-bold uppercase opacity-50 mb-1 dark:text-gray-400">Spannungs-Asymmetrie</p>
+                                    <p id="diag-asym" class="text-xs font-semibold">--</p>
+                                </div>
+                                <div id="asym-icon"></div>
+                            </div>
+                            <div class="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-transparent">
+                                <p class="text-[10px] font-bold uppercase opacity-50 mb-1 dark:text-gray-400">Empfohlene Sicherung</p>
+                                <p id="diag-prot" class="text-xs font-semibold dark:text-gray-300">--</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rechtes Panel -->
+            <div class="lg:col-span-7 space-y-6">
+                <!-- Zusammenfassung -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-blue-500">
+                        <p class="text-[10px] font-bold uppercase opacity-50 dark:text-gray-400">Ø Ik Theoretisch</p>
+                        <h3 id="res-theo" class="text-2xl font-bold font-mono dark:text-white">0,00 <span class="text-sm font-normal">kA</span></h3>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-emerald-500">
+                        <p class="text-[10px] font-bold uppercase opacity-50 dark:text-gray-400">Ø Ik Berechnet</p>
+                        <h3 id="res-calc" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">0,00 <span class="text-sm font-normal">kA</span></h3>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-orange-500">
+                        <p class="text-[10px] font-bold uppercase opacity-50 dark:text-gray-400">Selektivität</p>
+                        <h3 id="res-status" class="text-lg font-bold dark:text-white">Warten...</h3>
+                    </div>
+                </div>
+
+                <!-- Grafik -->
+                <div class="glass-card p-5 rounded-xl">
+                    <h3 class="text-sm font-bold mb-4 uppercase opacity-60 flex items-center gap-2 dark:text-gray-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                        Ik Vergleich (kA)
+                    </h3>
+                    <div class="h-[300px] md:h-[400px] relative">
+                        <canvas id="ikChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    </div>
+
+    <script>
+        let appState = {
+            system: '3F',
+            activeTab: 'basis',
+            phases: { l1: { results: null }, l2: { results: null }, l3: { results: null } },
+            history: []
+        };
+
+        let ikChart = null;
+
+        window.onload = () => {
+            loadPersistedData();
+            initChart();
+            if(!document.getElementById('v-l1').value) {
+                document.getElementById('v-l1').value = 230;
+                handleInput('l1', 'v');
+            }
+        };
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('ik_darkmode', isDark);
+            
+            // Atualizar cores do gráfico
+            if (ikChart) {
+                const color = isDark ? '#f1f5f9' : '#1e293b';
+                const grid = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
+                
+                ikChart.options.scales.x.ticks.color = color;
+                ikChart.options.scales.y.ticks.color = color;
+                ikChart.options.scales.y.grid.color = grid;
+                ikChart.options.plugins.legend.labels.color = color;
+                ikChart.update();
+            }
+        }
+
+        function setSystem(type) {
+            appState.system = type;
+            const b1 = document.getElementById('btn-1f');
+            const b3 = document.getElementById('btn-3f');
+            const badge = document.getElementById('system-badge');
+
+            if(type === '1F') {
+                b1.className = "py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold transition-all";
+                b3.className = "py-2 px-4 rounded-lg border-2 border-transparent bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 font-medium transition-all";
+                document.getElementById('group-l2').classList.add('hidden');
+                document.getElementById('group-l3').classList.add('hidden');
+                badge.innerText = "1F+N";
+            } else {
+                b3.className = "py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold transition-all";
+                b1.className = "py-2 px-4 rounded-lg border-2 border-transparent bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 font-medium transition-all";
+                document.getElementById('group-l2').classList.remove('hidden');
+                document.getElementById('group-l3').classList.remove('hidden');
+                badge.innerText = "3F+N";
+            }
+            if(document.getElementById('auto-calc').checked) calculateAll();
+        }
+
+        function setTab(tab) {
+            appState.activeTab = tab;
+            ['basis', 'erweitert', 'verlauf'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.remove('tab-active');
+                document.getElementById(`tab-${t}`).classList.add('dark:text-gray-400');
+                document.getElementById(`content-${t}`).classList.add('hidden');
+            });
+            const active = document.getElementById(`tab-${tab}`);
+            active.classList.add('tab-active');
+            active.classList.remove('dark:text-gray-400');
+            document.getElementById(`content-${tab}`).classList.remove('hidden');
+            if(tab === 'verlauf') renderHistory();
+        }
+
+        function handleZFocus(el) {
+            if (el.value === '' || el.value === '0') el.value = '0.';
+            setTimeout(() => {
+                const len = el.value.length;
+                if (el.setSelectionRange) el.setSelectionRange(len, len);
+            }, 50);
+        }
+
+        function handleInput(phaseId, type) {
+            const input = document.getElementById(`${type}-${phaseId}`);
+            let val = input.value;
+
+            if (type === 'v') {
+                if (val.includes('.')) { val = Math.floor(parseFloat(val)).toString(); input.value = val; }
+                if (phaseId === 'l1' && appState.system === '3F') {
+                    const vL1 = parseInt(val);
+                    if (!isNaN(vL1)) {
+                        document.getElementById('v-l2').value = (vL1 + 2);
+                        document.getElementById('v-l3').value = (vL1 + 1);
+                    }
+                }
+                if (val.length >= 3) {
+                    if (phaseId === 'l1' && appState.system === '3F') document.getElementById('v-l2').focus();
+                    else if (phaseId === 'l2' && appState.system === '3F') document.getElementById('v-l3').focus();
+                    else if (phaseId === 'l3' || appState.system === '1F') document.getElementById('z-l1').focus();
+                }
+            }
+
+            if (type === 'z') {
+                if (!val.startsWith('0.')) {
+                    if (val.startsWith('.')) val = '0' + val;
+                    else if (val === '' || val === '0') val = '0.';
+                    else val = '0.' + val.replace(/[^0-9]/g, '');
+                    input.value = val;
+                }
+                if (val.includes('.')) {
+                    const parts = val.split('.');
+                    if (parts[1].length > 2) { val = parts[0] + '.' + parts[1].substring(0, 2); input.value = val; }
+                    if (val.split('.')[1].length === 2) {
+                        if (phaseId === 'l1' && appState.system === '3F') document.getElementById('z-l2').focus();
+                        else if (phaseId === 'l2' && appState.system === '3F') document.getElementById('z-l3').focus();
+                    }
+                }
+                const zNum = parseFloat(val);
+                input.classList.remove('border-emerald-500', 'border-yellow-500', 'border-red-500');
+                const msgEl = document.getElementById(`msg-${phaseId}`);
+                if (zNum > 0 && zNum < 0.1) {
+                    input.classList.add('border-yellow-500');
+                    msgEl.innerText = "Kritische Impedanz!";
+                    msgEl.className = "text-[10px] mt-1 text-yellow-600 font-semibold";
+                    msgEl.classList.remove('hidden');
+                } else if (zNum >= 0.1) {
+                    input.classList.add('border-emerald-500');
+                    msgEl.classList.add('hidden');
+                }
+            }
+            if (document.getElementById('auto-calc').checked) calculateAll();
+        }
+
+        function calculateAll() {
+            const phases = appState.system === '3F' ? ['l1', 'l2', 'l3'] : ['l1'];
+            let hasData = false;
+            phases.forEach(p => {
+                const v = parseInt(document.getElementById(`v-${p}`).value);
+                const z = parseFloat(document.getElementById(`z-${p}`).value);
+                if(!isNaN(v) && !isNaN(z) && z > 0) {
+                    hasData = true;
+                    let metrelFactor = z > 0.4 ? 1.0 + Math.min(z * 0.02, 0.03) : 1.005;
+                    const ikTheo = v / z / 1000;
+                    const ikCorr = ikTheo * metrelFactor;
+                    appState.phases[p].results = { theo: ikTheo, calc: ikCorr, min: ikCorr * 0.9, max: ikCorr * 1.1, v, z };
+                } else appState.phases[p].results = null;
+            });
+            if(hasData) updateResultsUI();
+        }
+
+        function updateResultsUI() {
+            const tbody = document.getElementById('results-table');
+            const phases = appState.system === '3F' ? ['l1', 'l2', 'l3'] : ['l1'];
+            let html = '', sumTheo = 0, sumCalc = 0, count = 0;
+            let chartData = { labels: [], theo: [], calc: [] }, voltages = [];
+
+            phases.forEach(p => {
+                const res = appState.phases[p].results;
+                if(res) {
+                    sumTheo += res.theo; sumCalc += res.calc; count++;
+                    voltages.push(res.v);
+                    chartData.labels.push(p.toUpperCase());
+                    chartData.theo.push(res.theo.toFixed(3));
+                    chartData.calc.push(res.calc.toFixed(3));
+                    html += `<tr class="border-b border-gray-100 dark:border-gray-700/50 last:border-0 hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                        <td class="py-2.5 font-bold text-blue-600 dark:text-blue-400">${p.toUpperCase()}</td>
+                        <td class="py-2.5 text-right font-mono">${res.theo.toFixed(3)}</td>
+                        <td class="py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">${res.calc.toFixed(3)}</td>
+                        <td class="py-2.5 text-right text-[10px] opacity-60 font-mono">${res.min.toFixed(2)}~${res.max.toFixed(2)}</td>
+                    </tr>`;
+                }
+            });
+
+            if(count > 0) {
+                tbody.innerHTML = html;
+                const avgTheo = sumTheo / count;
+                const avgCalc = sumCalc / count;
+                document.getElementById('res-theo').innerHTML = `${avgTheo.toFixed(2)} <span class="text-xs">kA</span>`;
+                document.getElementById('res-calc').innerHTML = `${avgCalc.toFixed(2)} <span class="text-xs">kA</span>`;
+                document.getElementById('res-status').innerText = avgCalc < 1.0 ? "Hausanschl." : (avgCalc > 4.5 ? "Industrie" : "Standard");
+                if(voltages.length > 1) {
+                    const asym = ((Math.max(...voltages) - Math.min(...voltages)) / Math.max(...voltages)) * 100;
+                    const diagEl = document.getElementById('diag-asym');
+                    diagEl.innerText = `${asym.toFixed(1)}% ${asym > 3 ? '(Kritisch!)' : '(Normal)'}`;
+                    diagEl.className = `text-xs font-semibold ${asym > 3 ? 'text-red-500' : 'text-emerald-500'}`;
+                }
+                document.getElementById('diag-prot').innerText = (avgCalc * 1000) > 3000 ? "Typ D / Industriesicherung" : "LS-Schalter Typ B/C 16A";
+                updateChart(chartData);
+            }
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('ikChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const color = isDark ? '#f1f5f9' : '#1e293b';
+            ikChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['L1', 'L2', 'L3'],
+                    datasets: [
+                        { label: 'Theoretisch', data: [0,0,0], backgroundColor: '#94a3b8', borderRadius: 4 },
+                        { label: 'Korrigiert', data: [0,0,0], backgroundColor: '#10b981', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 20, font: { family: 'Inter' }, color: color } } },
+                    scales: { 
+                        y: { beginAtZero: true, grid: { color: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }, ticks: { color: color } },
+                        x: { grid: { display: false }, ticks: { color: color } }
+                    }
+                }
+            });
+        }
+
+        function updateChart(data) {
+            ikChart.data.labels = data.labels;
+            ikChart.data.datasets[0].data = data.theo;
+            ikChart.data.datasets[1].data = data.calc;
+            ikChart.update();
+        }
+
+        function calculateManual() { calculateAll(); showToast("Berechnung aktualisiert", "success"); saveToHistory(); }
+
+        function resetAll() {
+            ['l1', 'l2', 'l3'].forEach(p => { document.getElementById(`v-${p}`).value = ''; document.getElementById(`z-${p}`).value = ''; });
+            document.getElementById('v-l1').value = 230;
+            calculateAll();
+            showToast("Alle Felder zurückgesetzt", "info");
+        }
+
+        function showToast(msg, type) {
+            const container = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `${type === 'success' ? 'bg-emerald-600' : 'bg-blue-600'} text-white px-5 py-3 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-bounce pointer-events-auto`;
+            t.innerHTML = msg;
+            container.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 500); }, 3000);
+        }
+
+        function saveToHistory() {
+            const entry = { date: new Date().toLocaleTimeString('de-DE'), system: appState.system };
+            appState.history.unshift(entry);
+            if(appState.history.length > 5) appState.history.pop();
+            localStorage.setItem('ik_history', JSON.stringify(appState.history));
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = appState.history.length ? appState.history.map(h => `
+                <div class="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-xs flex justify-between items-center border border-transparent hover:border-blue-200 dark:hover:border-blue-500/50 transition-colors">
+                    <span class="opacity-60 font-mono dark:text-gray-400">${h.date}</span>
+                    <span class="font-bold text-blue-600 dark:text-blue-400">${h.system} System</span>
+                </div>
+            `).join('') : '<p class="text-center opacity-40 py-4 italic dark:text-gray-500">Verlauf leer</p>';
+        }
+
+        function loadPersistedData() {
+            const h = localStorage.getItem('ik_history');
+            if(h) appState.history = JSON.parse(h);
+            if(localStorage.getItem('ik_darkmode') === 'true') document.documentElement.classList.add('dark');
+        }
+    </script>
+</body>
+</html>
+
